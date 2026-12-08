@@ -6,10 +6,13 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def replace(path, old, new):
     p = ROOT / path
-    s = p.read_bytes().decode('utf-8')
+    raw = p.read_bytes()
+    # Git on Windows may check out CRLF; match anchors using LF.
+    s = raw.decode('utf-8').replace('\r\n', '\n')
+    newline = '\r\n' if b'\r\n' in raw else '\n'
     if s.count(old) != 1:
         raise RuntimeError(f'{path}: expected exactly one matching anchor, got {s.count(old)}')
-    p.write_bytes(s.replace(old, new, 1).encode('utf-8'))
+    p.write_bytes(s.replace(old, new, 1).replace('\n', newline).encode('utf-8'))
 
 # Use the existing config application logic; retain external signature verification.
 replace("src/common.rs", '    if let Some(app_name) = data.remove("app-name") {', '    apply_custom_client_settings(data);\n}\n\nfn apply_custom_client_settings(mut data: std::collections::HashMap<String, serde_json::Value>) {\n    if let Some(app_name) = data.remove("app-name") {')
